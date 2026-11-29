@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { useEditorStore } from "../stores/editorStore";
+import { useCommentStore } from "../stores/commentStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { hashContent } from "../utils/hash";
 import { useTagStore } from "../stores/tagStore";
@@ -32,6 +33,7 @@ export function useSaveHandler(
     const md = markdownRef.current;
     const activeTab = useWorkspaceStore.getState().activeTabPath;
     const wasUntitled = activeTab?.startsWith("untitled:");
+    const comments = useCommentStore.getState().getCommentsFile();
 
     // Read-before-write safety check
     const currentPath = useEditorStore.getState().filePath;
@@ -67,8 +69,7 @@ export function useSaveHandler(
 
     lastSaveTimeRef.current = Date.now();
 
-    await saveFile(md);
-    const path = useEditorStore.getState().filePath;
+    const path = await saveFile(md, currentPath, activeTab);
 
     // If this was an untitled tab that now has a real path, update the tab
     if (wasUntitled && path && activeTab) {
@@ -87,8 +88,8 @@ export function useSaveHandler(
       useWorkspaceStore.getState().setTabDiskHash(path, hashContent(md));
       useWorkspaceStore.getState().setTabExternallyModified(path, false);
 
-      await saveComments();
-      await generateCompanion(md);
+      await saveComments(path, comments);
+      await generateCompanion(md, path, comments);
       setTabDirty(path, false);
       useToastStore.getState().addToast("File saved", "success", 2000);
       // Fire-and-forget snapshot for version history

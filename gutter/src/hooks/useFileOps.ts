@@ -30,19 +30,28 @@ export function useFileOps() {
   }, [setFilePath, setContent, setDirty]);
 
   const saveFile = useCallback(
-    async (markdown: string) => {
-      // Read filePath from store at call time to avoid stale closures
-      let path = useEditorStore.getState().filePath;
+    async (
+      markdown: string,
+      originalPath = useEditorStore.getState().filePath,
+      originalTab = useWorkspaceStore.getState().activeTabPath,
+    ) => {
+      let path = originalPath;
       if (!path) {
         const selected = await save({
           filters: [{ name: "Markdown", extensions: ["md"] }],
         });
-        if (!selected) return;
+        if (!selected) return null;
         path = typeof selected === "string" ? selected : (selected as { path: string }).path;
-        setFilePath(path);
       }
       await invoke("write_file", { path, content: markdown });
-      setDirty(false);
+      if (
+        useWorkspaceStore.getState().activeTabPath === originalTab &&
+        useEditorStore.getState().filePath === originalPath
+      ) {
+        if (!originalPath) setFilePath(path);
+        setDirty(false);
+      }
+      return path;
     },
     [setFilePath, setDirty],
   );

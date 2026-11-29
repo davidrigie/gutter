@@ -30,40 +30,38 @@ export function useComments() {
     [loadComments, setFilePath],
   );
 
-  const saveComments = useCallback(async () => {
-    if (!editorFilePath) return;
-    const data = getCommentsFile();
+  const saveComments = useCallback(async (path = editorFilePath, data = getCommentsFile()) => {
+    if (!path) return;
     const hasComments = Object.keys(data.comments).length > 0;
 
     if (hasComments) {
       const json = JSON.stringify(data, null, 2);
       await invoke("write_comments", {
-        path: editorFilePath,
+        path,
         content: json,
       });
     } else {
-      await invoke("delete_comments", { path: editorFilePath });
+      await invoke("delete_comments", { path });
     }
   }, [editorFilePath, getCommentsFile]);
 
   const generateCompanion = useCallback(
-    async (markdownContent: string) => {
-      if (!editorFilePath) return;
-      const data = getCommentsFile();
+    async (markdownContent: string, path = editorFilePath, data = getCommentsFile()) => {
+      if (!path) return;
       const hasComments = Object.keys(data.comments).length > 0;
 
       if (!hasComments) {
-        await invoke("delete_companion", { path: editorFilePath });
+        await invoke("delete_companion", { path });
         return;
       }
 
       const companion = buildCompanionMarkdown(
-        editorFilePath,
+        path,
         markdownContent,
         data,
       );
       await invoke("write_companion", {
-        path: editorFilePath,
+        path,
         content: companion,
       });
     },
